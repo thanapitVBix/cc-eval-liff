@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>กำลังเปิดแบบฟอร์ม…</title>
+  <style>
+    body { margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
+           font-family: "Sarabun", "Noto Sans Thai", system-ui, sans-serif; background: #f4f8fd; color: #1f2d3d; }
+    .card { text-align: center; padding: 32px 24px; max-width: 360px; }
+    .spinner { width: 36px; height: 36px; margin: 0 auto 16px; border: 4px solid #cfe0f5;
+               border-top-color: #2296F3; border-radius: 50%; animation: spin 0.9s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .error { color: #c62828; }
+    .hint { font-size: 14px; color: #5b6b7c; margin-top: 12px; }
+  </style>
+  <!-- LIFF SDK (CDN edge path = รุ่นล่าสุดของ LIFF v2 เสมอ) -->
+  <script charset="utf-8" src="https://static.line-scdn.net/liff/edge/2/sdk.js"></script>
+</head>
+<body>
+  <div class="card">
+    <div class="spinner" id="spinner"></div>
+    <div id="msg">กำลังเปิดแบบฟอร์ม…</div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <script>
+    // ===== ตั้งค่า =====
+    // 1) ใส่ LIFF ID ที่ได้จาก LINE Developers Console (LINE Login channel > LIFF)
+    const LIFF_ID = "ใส่_LIFF_ID_ตรงนี้";
+
+    // 2) ลิงก์ Public Form ของ Nocoly (แอป ระบบสารสนเทศผู้บริหาร)
+    //    เลือกฟอร์มด้วยพารามิเตอร์ ?to=register หรือ ?to=eval ในลิงก์ LIFF
+    const FORMS = {
+      register: "https://www.nocoly.com/public/form/c9177c83fdd44b179e0539f661c7433e", // ลงทะเบียน LINE
+      eval:     "https://www.nocoly.com/public/form/0c9c182b836a4e67967ec901964d8764"  // แบบประเมินหลักสูตรและอาจารย์
+    };
+    // ===================
+
+    const msg = document.getElementById("msg");
+    const hint = document.getElementById("hint");
+    const spinner = document.getElementById("spinner");
+
+    function showError(text, detail) {
+      spinner.style.display = "none";
+      msg.className = "error";
+      msg.textContent = text;
+      hint.textContent = detail || "";
+    }
+
+    async function main() {
+      try {
+        await liff.init({ liffId: LIFF_ID });
+
+        // ถ้าเปิดนอกแอป LINE และยังไม่ได้ล็อกอิน ให้ล็อกอิน LINE ก่อน แล้วกลับมาหน้านี้
+        if (!liff.isLoggedIn()) {
+          liff.login({ redirectUri: window.location.href });
+          return;
+        }
+
+        // อ่านพารามิเตอร์หลัง liff.init() เท่านั้น (LIFF คืนค่าจาก liff.state ให้ระหว่าง init)
+        const params = new URLSearchParams(window.location.search);
+        const to = params.get("to") === "register" ? "register" : "eval";
+
+        const profile = await liff.getProfile();
+        msg.textContent = "สวัสดี " + profile.displayName + " กำลังเปิด" +
+          (to === "register" ? "หน้าลงทะเบียน…" : "แบบประเมิน…");
+
+        // Public Form ของ Nocoly รับค่าได้จากพารามิเตอร์ชื่อ source เท่านั้น
+        // ค่าที่ส่งไปจะถูกบันทึกลงฟิลด์ LINE userId (ซ่อน) ตอนกดส่ง
+        const target = FORMS[to] + "?source=" + encodeURIComponent(profile.userId);
+        window.location.replace(target);
+      } catch (err) {
+        console.error(err);
+        showError("เปิดแบบฟอร์มไม่สำเร็จ", "กรุณาเปิดจากเมนูใน LINE OA อีกครั้ง (" + (err && err.message ? err.message : err) + ")");
+      }
+    }
+
+    if (typeof liff === "undefined") {
+      showError("โหลด LINE SDK ไม่สำเร็จ", "ตรวจสอบอินเทอร์เน็ตแล้วลองใหม่");
+    } else {
+      main();
+    }
+  </script>
+</body>
+</html>
